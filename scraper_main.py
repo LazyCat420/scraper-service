@@ -50,12 +50,25 @@ async def lifespan(app: FastAPI):
     # Outside the try: whether this service is open to the LAN is worth saying
     # even when session_manager failed to start.
     if SCRAPER_API_KEY:
-        logger.info("API key auth ENABLED (%s required on /scrape, /collect, /stream)", _AUTH_HEADER)
-    else:
+        if _allow_unauthenticated():
+            logger.warning(
+                "API key auth ENABLED (%s required on /scrape, /collect, /stream) — "
+                "SCRAPER_ALLOW_UNAUTHENTICATED is ignored because SCRAPER_API_KEY is set.",
+                _AUTH_HEADER,
+            )
+        else:
+            logger.info("API key auth ENABLED (%s required on /scrape, /collect, /stream)", _AUTH_HEADER)
+    elif _allow_unauthenticated():
         logger.warning(
-            "API key auth DISABLED — SCRAPER_API_KEY is unset, so every host that "
-            "can reach :8001 can drive this API and make it fetch any URL. Set it "
-            "here and in trading-service to close it."
+            "API key auth DISABLED via SCRAPER_ALLOW_UNAUTHENTICATED — SCRAPER_API_KEY is unset, "
+            "so every host that can reach :8001 can drive this API and make it fetch any URL. "
+            "Use only for dev or staged key rollout; set SCRAPER_API_KEY to lock down."
+        )
+    else:
+        logger.error(
+            "API key auth FAILING CLOSED (HTTP 503 on /scrape, /collect, /stream) — "
+            "SCRAPER_API_KEY is unset and SCRAPER_ALLOW_UNAUTHENTICATED is not enabled. "
+            "Set SCRAPER_API_KEY (or SCRAPER_ALLOW_UNAUTHENTICATED=1 during staged rollout)."
         )
     yield
     try:
@@ -80,19 +93,32 @@ SCRAPER_API_KEY = os.getenv("SCRAPER_API_KEY", "").strip()
 _AUTH_HEADER = "x-scraper-key"
 
 
-async def require_api_key(x_scraper_key: str = Header(default="")) -> None:
-    """Reject a request that does not carry the shared secret.
+def _allow_unauthenticated() -> bool:
+    """Explicit opt-in escape hatch (`SCRAPER_ALLOW_UNAUTHENTICATED=1|true`) for dev/staged rollout."""
+    return (os.getenv("SCRAPER_ALLOW_UNAUTHENTICATED") or "").strip().lower() in ("1", "true")
 
-    No-op while SCRAPER_API_KEY is unset — see above. `/health` never depends on
-    this: Docker's healthcheck runs `wget` with no headers, and an auth change
-    must not be able to mark the container unhealthy.
+
+async def require_api_key(x_scraper_key: str = Header(default="")) -> None:
+    """Reject requests without the shared secret; fail closed (503) when unset.
+
+    When `SCRAPER_API_KEY` is configured it is ALWAYS enforced (even if
+    `SCRAPER_ALLOW_UNAUTHENTICATED` is set). When unset, requests fail closed
+    with HTTP 503 unless `SCRAPER_ALLOW_UNAUTHENTICATED` is explicitly set to
+    `1` or `true`. `/health` never depends on this so Docker's local `wget`
+    healthcheck keeps working.
     """
-    if not SCRAPER_API_KEY:
+    if SCRAPER_API_KEY:
+        # compare_digest, not ==: a plain comparison leaks the key's length and
+        # prefix through timing to anyone who can make repeated requests.
+        if not hmac.compare_digest(x_scraper_key or "", SCRAPER_API_KEY):
+            raise HTTPException(status_code=401, detail=f"missing or invalid {_AUTH_HEADER}")
         return
-    # compare_digest, not ==: a plain comparison leaks the key's length and
-    # prefix through timing to anyone who can make repeated requests.
-    if not hmac.compare_digest(x_scraper_key or "", SCRAPER_API_KEY):
-        raise HTTPException(status_code=401, detail=f"missing or invalid {_AUTH_HEADER}")
+    if _allow_unauthenticated():
+        return
+    raise HTTPException(
+        status_code=503,
+        detail="SCRAPER_API_KEY is not configured; set SCRAPER_API_KEY or opt in with SCRAPER_ALLOW_UNAUTHENTICATED=1",
+    )
 
 
 app = FastAPI(
