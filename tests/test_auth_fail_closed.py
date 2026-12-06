@@ -63,6 +63,8 @@ def test_configured_key_always_enforced_even_with_opt_out(monkeypatch: pytest.Mo
     client = _make_client()
     assert client.get("/guarded").status_code == 401
     assert client.get("/guarded", headers={"x-scraper-key": "wrong"}).status_code == 401
+    # Non-ASCII raw latin-1 header bytes must return 401 (never TypeError -> 500)
+    assert client.get("/guarded", headers=[(b"x-scraper-key", b"caf\xe9")]).status_code == 401
     ok = client.get("/guarded", headers={"x-scraper-key": token})
     assert ok.status_code == 200
     assert ok.json() == {"ok": True}

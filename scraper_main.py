@@ -111,9 +111,12 @@ async def require_api_key(x_scraper_key: str = Header(default="")) -> None:
     healthcheck keeps working.
     """
     if SCRAPER_API_KEY:
-        # compare_digest, not ==: a plain comparison leaks the key's length and
-        # prefix through timing to anyone who can make repeated requests.
-        if not hmac.compare_digest(x_scraper_key or "", SCRAPER_API_KEY):
+        # compare_digest over UTF-8 bytes: avoids timing leaks and avoids TypeError
+        # (HTTP 500) when a caller sends non-ASCII latin-1 header characters.
+        if not hmac.compare_digest(
+            (x_scraper_key or "").encode("utf-8", "replace"),
+            SCRAPER_API_KEY.encode("utf-8"),
+        ):
             raise HTTPException(status_code=401, detail=f"missing or invalid {_AUTH_HEADER}")
         return
     if _allow_unauthenticated():
