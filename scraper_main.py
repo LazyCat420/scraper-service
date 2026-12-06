@@ -83,12 +83,15 @@ async def lifespan(app: FastAPI):
 # is handed. Until this existed, every host on the LAN could drive the whole API
 # with no credential.
 #
-# Deliberately keyed on the PRESENCE of the secret, not on a boolean flag: a
-# static `AUTH_ENABLED=false` pin is a thing someone has to remember to flip,
-# and it cannot be armed from the environment during a staged rollout. With this
-# shape the sequence is: deploy this (no key set anywhere -> open, exactly as
-# today), set the key in trading-service, then set it here — and the live cycle
-# never sees a 401 mid-sweep.
+# Fail closed by default: when SCRAPER_API_KEY is unset, every guarded route
+# returns HTTP 503 unless an operator explicitly sets
+# SCRAPER_ALLOW_UNAUTHENTICATED=1|true (dev or staged rollout only; logged as a
+# loud WARNING at boot). Whenever SCRAPER_API_KEY IS set, it is always enforced
+# with HTTP 401 even if SCRAPER_ALLOW_UNAUTHENTICATED=1 is also present.
+# Staged rollout sequence:
+#   1. Set SCRAPER_ALLOW_UNAUTHENTICATED=1 in scraper-service .env & deploy
+#   2. Distribute matching SCRAPER_API_KEY to all callers and redeploy them
+#   3. Set SCRAPER_API_KEY in scraper-service .env, remove the opt-out, restart
 SCRAPER_API_KEY = os.getenv("SCRAPER_API_KEY", "").strip()
 _AUTH_HEADER = "x-scraper-key"
 

@@ -198,19 +198,22 @@ print(list(c.execute('select domain,thin_streak,good_count from domain_quality'
                      ' where good_count=0 and thin_streak>=5 order by thin_streak desc')))"
 ```
 
-## Authentication (2026-09-06)
+## Authentication (updated 2026-12-05 — fail-closed default)
 
-`/scrape`, `/collect` and `/stream` require the `X-Scraper-Key` header. It is
-enforced only when `SCRAPER_API_KEY` is set — **an unset key means no auth at
-all**, which is how this service ran until 2026-09-06.
+`/scrape`, `/collect` and `/stream` require the `X-Scraper-Key` header matching
+`SCRAPER_API_KEY`. When `SCRAPER_API_KEY` is unset, guarded routes now **fail
+closed with HTTP 503** unless `SCRAPER_ALLOW_UNAUTHENTICATED=1` (or `true`) is
+explicitly configured (which logs a startup warning). Whenever `SCRAPER_API_KEY`
+is set, it is **always enforced** (HTTP 401 on missing/wrong header) even if
+`SCRAPER_ALLOW_UNAUTHENTICATED=1` is also set.
 
-That shape is deliberate: it makes the rollout safe in this order, with no
-window where a live cycle eats a 401.
+Safe staged rollout sequence (no window where live callers hit 503 or 401):
 
 ```
-1. deploy scraper-service   # key unset everywhere -> open, exactly as before
-2. set SCRAPER_API_KEY in trading-service's .env, redeploy it
-3. set SCRAPER_API_KEY in scraper-service's .env, restart
+1. set SCRAPER_ALLOW_UNAUTHENTICATED=1 in scraper-service's .env, deploy
+2. set SCRAPER_API_KEY in every caller's .env (trading-service, lazy-agent-service,
+   html-notes, music-player, treesearch-service, youtube-wallgarden, LLMSortObsidian)
+3. set SCRAPER_API_KEY in scraper-service's .env, remove SCRAPER_ALLOW_UNAUTHENTICATED, restart
 ```
 
 `/health` is never gated — the container healthcheck is a plain `wget` with no
