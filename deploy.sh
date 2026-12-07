@@ -73,12 +73,14 @@ EXTRA_SSH_SYNC() {
   done
   ok "Financial news API keys injected"
 
-  # Shared scraper-service API key (mode 0600, created once on NAS, never printed).
-  # Callers read this same file in their EXTRA_SSH_SYNC so SCRAPER_API_KEY survives
-  # deploy-kit's .env rewrite without touching deploy-kit or vault-service.
+  # Shared scraper-service API key (mode 0600 on NAS, never printed).
+  # Callers MUST read ${DEPLOY_COMPOSE_ROOT}/scraper-service/scraper-api.key and
+  # be deployed with it before scraper-service enforces it (see OPERATIONS.md).
+  # Pre-provision the file explicitly rather than generating an unknown key mid-deploy.
   info "Injecting SCRAPER_API_KEY from NAS key file..."
-  ssh "$DEPLOY_SSH_HOST" "set -e; k='${DEPLOY_COMPOSE_DIR}/scraper-api.key'; f='${DEPLOY_COMPOSE_DIR}/.env'; umask 077; if [ ! -s \"\$k\" ]; then openssl rand -hex 32 | tr -d '\n' > \"\$k\"; fi; chmod 600 \"\$k\"; val=\$(tr -d '\r\n' < \"\$k\"); touch \"\$f\"; grep -vE '^(SCRAPER_API_KEY|SCRAPER_ALLOW_UNAUTHENTICATED)=' \"\$f\" > \"\${f}.tmp\" || true; printf 'SCRAPER_API_KEY=%s\n' \"\$val\" >> \"\${f}.tmp\"; mv \"\${f}.tmp\" \"\$f\"; chmod 600 \"\$f\""
-  ok "SCRAPER_API_KEY synced (fail-closed auth enabled)"
+  ssh "$DEPLOY_SSH_HOST" "set -e; k='${DEPLOY_COMPOSE_DIR}/scraper-api.key'; f='${DEPLOY_COMPOSE_DIR}/.env'; [ -s \"\$k\" ] || { echo 'ERROR: missing or empty scraper-api.key — provision key & deploy callers first (see OPERATIONS.md)' >&2; exit 1; }; chmod 600 \"\$k\"; val=\$(tr -d '\r\n' < \"\$k\"); printf '%s' \"\$val\" | grep -qE '^[A-Za-z0-9._~+/-]{16,}=*\$' || { echo 'ERROR: scraper-api.key malformed or too short' >&2; exit 1; }; umask 077; touch \"\$f\"; rc=0; grep -vE '^(SCRAPER_API_KEY|SCRAPER_ALLOW_UNAUTHENTICATED)=' \"\$f\" > \"\${f}.tmp\" || rc=\$?; if [ \"\$rc\" -gt 1 ]; then rm -f \"\${f}.tmp\"; exit \"\$rc\"; fi; printf 'SCRAPER_API_KEY=%s\n' \"\$val\" >> \"\${f}.tmp\"; mv \"\${f}.tmp\" \"\$f\"; chmod 600 \"\$f\"" \
+    || fail "SCRAPER_API_KEY sync failed"
+  ok "SCRAPER_API_KEY synced (auth enforced)"
 
   # searxng/settings.yml is bind-mounted into the sidecar and used to be copied
   # to the NAS by hand once (2026-09-21), so repo changes never reached it.

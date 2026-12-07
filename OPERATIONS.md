@@ -210,11 +210,20 @@ is set, it is **always enforced** (HTTP 401 on missing/wrong header) even if
 Safe staged rollout sequence (no window where live callers hit 503 or 401):
 
 ```
-1. set SCRAPER_ALLOW_UNAUTHENTICATED=1 in scraper-service's .env, deploy
-2. set SCRAPER_API_KEY in every caller's .env (trading-service, lazy-agent-service,
-   html-notes, music-player, treesearch-service, youtube-wallgarden, LLMSortObsidian)
-3. set SCRAPER_API_KEY in scraper-service's .env, remove SCRAPER_ALLOW_UNAUTHENTICATED, restart
+1. Temporarily set SCRAPER_ALLOW_UNAUTHENTICATED=1 in NAS /volume1/docker/scraper-service/.env
+   and recreate scraper-service (`docker compose up -d --force-recreate --no-deps scraper-service`).
+2. Provision `/volume1/docker/scraper-service/scraper-api.key` on the NAS (mode 0600, never printed):
+   `umask 077; openssl rand -hex 32 | tr -d '\n' > /volume1/docker/scraper-service/scraper-api.key`
+3. Deploy all callers (trading-service, lazy-agent-service, html-notes, music-player,
+   youtube-wallgarden, treesearch-service); their `EXTRA_SSH_SYNC` reads `scraper-api.key` into
+   each service's `.env` automatically (paste the same key into LLMSortObsidian plugin settings).
+4. Deploy `scraper-service` via `./deploy.sh` — `EXTRA_SSH_SYNC` validates `scraper-api.key`,
+   writes `SCRAPER_API_KEY` into `.env` (mode 0600), and removes `SCRAPER_ALLOW_UNAUTHENTICATED`
+   automatically (refusing to deploy if `scraper-api.key` is missing or malformed).
 ```
+
+To rotate the key without downtime: repeat step 1, replace `scraper-api.key` (mode 0600),
+redeploy/recreate all callers, then run `./deploy.sh` in `scraper-service`.
 
 `/health` is never gated — the container healthcheck is a plain `wget` with no
 headers, so gating it would restart-loop the container.
