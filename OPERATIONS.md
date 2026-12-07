@@ -222,8 +222,11 @@ Safe staged rollout sequence (no window where live callers hit 503 or 401):
    automatically (refusing to deploy if `scraper-api.key` is missing or malformed).
 ```
 
-To rotate the key without downtime: repeat step 1, replace `scraper-api.key` (mode 0600),
-redeploy/recreate all callers, then run `./deploy.sh` in `scraper-service`.
+To rotate the key without downtime: remove `SCRAPER_API_KEY` from NAS
+`/volume1/docker/scraper-service/.env` and set `SCRAPER_ALLOW_UNAUTHENTICATED=1`
+(remember `SCRAPER_API_KEY` takes precedence over the opt-out if left in `.env`),
+recreate `scraper-service`, replace `scraper-api.key` (mode 0600), redeploy/recreate
+all callers, then run `./deploy.sh` in `scraper-service` to re-enable enforcement.
 
 `/health` is never gated — the container healthcheck is a plain `wget` with no
 headers, so gating it would restart-loop the container.
