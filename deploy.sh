@@ -73,6 +73,13 @@ EXTRA_SSH_SYNC() {
   done
   ok "Financial news API keys injected"
 
+  # Shared scraper-service API key (mode 0600, created once on NAS, never printed).
+  # Callers read this same file in their EXTRA_SSH_SYNC so SCRAPER_API_KEY survives
+  # deploy-kit's .env rewrite without touching deploy-kit or vault-service.
+  info "Injecting SCRAPER_API_KEY from NAS key file..."
+  ssh "$DEPLOY_SSH_HOST" "set -e; k='${DEPLOY_COMPOSE_DIR}/scraper-api.key'; f='${DEPLOY_COMPOSE_DIR}/.env'; umask 077; if [ ! -s \"\$k\" ]; then openssl rand -hex 32 | tr -d '\n' > \"\$k\"; fi; chmod 600 \"\$k\"; val=\$(tr -d '\r\n' < \"\$k\"); touch \"\$f\"; grep -vE '^(SCRAPER_API_KEY|SCRAPER_ALLOW_UNAUTHENTICATED)=' \"\$f\" > \"\${f}.tmp\" || true; printf 'SCRAPER_API_KEY=%s\n' \"\$val\" >> \"\${f}.tmp\"; mv \"\${f}.tmp\" \"\$f\"; chmod 600 \"\$f\""
+  ok "SCRAPER_API_KEY synced (fail-closed auth enabled)"
+
   # searxng/settings.yml is bind-mounted into the sidecar and used to be copied
   # to the NAS by hand once (2026-09-21), so repo changes never reached it.
   # SearXNG reads it only at start, so restart the sidecar when it changed.
