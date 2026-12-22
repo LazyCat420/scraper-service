@@ -13,10 +13,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
-_TRADING_SVC = _ROOT.parents[1] / "finance" / "trading" / "trading-service"
-if not _TRADING_SVC.is_dir():
-    # When running inside .worktrees/wt-<topic>
-    _TRADING_SVC = _ROOT.parents[3] / "finance" / "trading" / "trading-service"
+_TRADING_SVC = next(
+    (p / "finance" / "trading" / "trading-service" for p in _ROOT.parents
+     if (p / "finance" / "trading" / "trading-service").is_dir()),
+    _ROOT.parents[1] / "finance" / "trading" / "trading-service",
+)
 for _p in (str(_ROOT), str(_TRADING_SVC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
