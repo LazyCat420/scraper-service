@@ -12,13 +12,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.scraper.core import (  # noqa: E402
+from app.scraper.core import (
     content_quality, metrics as metrics_mod, url_guard as url_guard_mod,
 )
-from app.scraper.core.base_result import ScrapeResult  # noqa: E402
-from app.scraper.core.failure_cache import FailureCache, SqliteFailureStore  # noqa: E402
-from app.scraper.core.shared_limiter import SharedRateLimiter  # noqa: E402
-from app.scraper.engines import auto_engine as auto_mod, playwright_engine as pw_mod  # noqa: E402
+from app.scraper.core.base_result import ScrapeResult
+from app.scraper.core.failure_cache import FailureCache, SqliteFailureStore
+from app.scraper.core.shared_limiter import SharedRateLimiter
+from app.scraper.engines import auto_engine as auto_mod, playwright_engine as pw_mod
 
 
 @pytest.fixture(autouse=True)

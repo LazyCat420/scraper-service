@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import secrets
-import sys
-from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-import scraper_main  # noqa: E402
+import scraper_main
 
 
 def _make_client() -> TestClient:

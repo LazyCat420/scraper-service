@@ -1,4 +1,9 @@
-"""Put this repo and its trading-service sibling on the path, from any worktree."""
+"""Put this repo and its trading-service sibling on the path.
+
+The main checkouts are <sun>/agents/scraper-service and <sun>/finance/trading/trading-service.
+Task trees (.saddle/worktrees/<task>, .worktrees/<name>) sit inside this repo, so <sun> is
+found by walking up; a worktree placed outside <sun> is not supported.
+"""
 
 import sys
 from pathlib import Path
