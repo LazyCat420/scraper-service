@@ -7,11 +7,11 @@
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # The main checkout is <sun>/agents/scraper-service; a worktree sits deeper, so ask git for it.
-GIT_COMMON_DIR="$(git -C "$SCRIPT_DIR" rev-parse --path-format=absolute --git-common-dir)" || {
+GIT_COMMON_DIR="$(git -C "$SCRIPT_DIR" rev-parse --git-common-dir)" || {
   echo "deploy.sh: git cannot find the main checkout of ${SCRIPT_DIR}; nothing deployed." >&2
   exit 1
 }
-MAIN_CHECKOUT="$(dirname "$GIT_COMMON_DIR")"
+MAIN_CHECKOUT="$(cd "$SCRIPT_DIR" && cd "$GIT_COMMON_DIR/.." && pwd)"
 SUN_ROOT="$(cd "${MAIN_CHECKOUT}/../.." && pwd)"
 IMAGE_NAME="scraper-service"
 DISPLAY_NAME="🕸️ Scraper Service"
