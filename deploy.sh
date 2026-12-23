@@ -2,10 +2,13 @@
 # ============================================================
 # Scraper Service — Build & Deploy to Synology NAS
 #
-# Thin wrapper — all logic lives in ../../deploy-kit/lib.sh
+# Thin wrapper — all logic lives in deploy-kit/lib.sh
 # ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# The main checkout sits two folders below the workspace root; a worktree sits deeper.
+MAIN_CHECKOUT="$(dirname "$(git -C "$SCRIPT_DIR" rev-parse --path-format=absolute --git-common-dir)")"
+SUN_ROOT="$(cd "${MAIN_CHECKOUT}/../.." && pwd)"
 IMAGE_NAME="scraper-service"
 DISPLAY_NAME="🕸️ Scraper Service"
 
@@ -21,7 +24,7 @@ PRE_BUILD() {
   # subtree (plus app.utils.text_utils and app.lib.llm_json). The trading engine
   # is deliberately NOT shipped, so this image stays a lean, domain-agnostic
   # scraper. app/ is gitignored and regenerated on every build.
-  local TS="${SCRIPT_DIR}/../../finance/trading/trading-service"
+  local TS="${SUN_ROOT}/finance/trading/trading-service"
   [ -d "${TS}/app/scraper" ] || fail "trading-service/app/scraper not found at ${TS} — clone repos as siblings"
   [ -f "${TS}/app/lib/llm_json.py" ] || fail "trading-service/app/lib/llm_json.py not found at ${TS} — pull trading-service master"
 
@@ -111,4 +114,4 @@ EXTRA_SSH_SYNC() {
   fi
 }
 
-source "${SCRIPT_DIR}/../../deploy-kit/lib.sh"
+source "${SUN_ROOT}/deploy-kit/lib.sh"

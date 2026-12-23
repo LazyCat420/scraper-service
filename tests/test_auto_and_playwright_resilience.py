@@ -12,16 +12,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[1]
-_TRADING_SVC = next(
-    (p / "finance" / "trading" / "trading-service" for p in _ROOT.parents
-     if (p / "finance" / "trading" / "trading-service").is_dir()),
-    _ROOT.parents[1] / "finance" / "trading" / "trading-service",
-)
-for _p in (str(_ROOT), str(_TRADING_SVC)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
 from app.scraper.core import (  # noqa: E402
     content_quality, metrics as metrics_mod, url_guard as url_guard_mod,
 )
