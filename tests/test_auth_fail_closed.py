@@ -3,23 +3,12 @@
 from __future__ import annotations
 
 import secrets
-import sys
-from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[1]
-_TRADING_SVC = _ROOT.parents[1] / "finance" / "trading" / "trading-service"
-if not _TRADING_SVC.is_dir():
-    # When running inside .worktrees/wt-<topic>
-    _TRADING_SVC = _ROOT.parents[3] / "finance" / "trading" / "trading-service"
-for _p in (str(_ROOT), str(_TRADING_SVC)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-import scraper_main  # noqa: E402
+import scraper_main
 
 
 def _make_client() -> TestClient:

@@ -12,22 +12,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[1]
-_TRADING_SVC = _ROOT.parents[1] / "finance" / "trading" / "trading-service"
-if not _TRADING_SVC.is_dir():
-    # When running inside .worktrees/wt-<topic>
-    _TRADING_SVC = _ROOT.parents[3] / "finance" / "trading" / "trading-service"
-for _p in (str(_ROOT), str(_TRADING_SVC)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-from app.scraper.core import (  # noqa: E402
+from app.scraper.core import (
     content_quality, metrics as metrics_mod, url_guard as url_guard_mod,
 )
-from app.scraper.core.base_result import ScrapeResult  # noqa: E402
-from app.scraper.core.failure_cache import FailureCache, SqliteFailureStore  # noqa: E402
-from app.scraper.core.shared_limiter import SharedRateLimiter  # noqa: E402
-from app.scraper.engines import auto_engine as auto_mod, playwright_engine as pw_mod  # noqa: E402
+from app.scraper.core.base_result import ScrapeResult
+from app.scraper.core.failure_cache import FailureCache, SqliteFailureStore
+from app.scraper.core.shared_limiter import SharedRateLimiter
+from app.scraper.engines import auto_engine as auto_mod, playwright_engine as pw_mod
 
 
 @pytest.fixture(autouse=True)
