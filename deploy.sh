@@ -89,10 +89,8 @@ EXTRA_SSH_SYNC() {
     || fail "SCRAPER_API_KEY sync failed"
   ok "SCRAPER_API_KEY synced (auth enforced)"
 
-  # searxng/settings.yml and limiter.toml are bind-mounted into the sidecar and
-  # used to be copied to the NAS by hand once (2026-09-21), so repo changes
-  # never reached them. SearXNG reads them only at start, so restart the sidecar
-  # when either changed.
+  # searxng/settings.yml and limiter.toml are bind-mounted into the sidecar, so
+  # deploy syncs both files to the NAS and restarts SearXNG when either changes.
   info "Syncing searxng/settings.yml and limiter.toml..."
   local SX_DIR="${DEPLOY_COMPOSE_DIR}/searxng"
   local SX_BEFORE SX_AFTER SX_LIM_BEFORE SX_LIM_AFTER
