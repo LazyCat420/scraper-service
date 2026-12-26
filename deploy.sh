@@ -99,8 +99,9 @@ EXTRA_SSH_SYNC() {
   ssh "$DEPLOY_SSH_HOST" "mkdir -p '${SX_DIR}'"
   cat "${SCRIPT_DIR}/searxng/settings.yml" | ssh "$DEPLOY_SSH_HOST" "cat > '${SX_DIR}/settings.yml'"
   cat "${SCRIPT_DIR}/searxng/limiter.toml" | ssh "$DEPLOY_SSH_HOST" "cat > '${SX_DIR}/limiter.toml'"
-  SX_AFTER=$(ssh "$DEPLOY_SSH_HOST" "sha256sum '${SX_DIR}/settings.yml' 2>/dev/null | cut -d' ' -f1")
-  SX_LIM_AFTER=$(ssh "$DEPLOY_SSH_HOST" "sha256sum '${SX_DIR}/limiter.toml' 2>/dev/null | cut -d' ' -f1")
+  SX_AFTER=$(ssh "$DEPLOY_SSH_HOST" "sha256sum '${SX_DIR}/settings.yml' | cut -d' ' -f1")
+  SX_LIM_AFTER=$(ssh "$DEPLOY_SSH_HOST" "sha256sum '${SX_DIR}/limiter.toml' | cut -d' ' -f1")
+  [ -n "$SX_AFTER" ] && [ -n "$SX_LIM_AFTER" ] || fail "failed to checksum synced searxng config"
   if [ "$SX_BEFORE" != "$SX_AFTER" ] || [ "$SX_LIM_BEFORE" != "$SX_LIM_AFTER" ]; then
     ssh "$DEPLOY_SSH_HOST" "sudo ${DEPLOY_DOCKER_BIN:-/usr/local/bin/docker} restart searxng" >/dev/null 2>&1 \
       && ok "searxng config changed; sidecar restarted" \
