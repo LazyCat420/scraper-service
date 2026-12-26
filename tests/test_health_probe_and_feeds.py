@@ -15,7 +15,10 @@ def _fresh_probe_cache(monkeypatch):
     monkeypatch.setattr(health_mod, "_engine_probe_state", None)
 
 
-def _fake_client(calls, fail_engines=()):
+_SEARXNG_HEADERS = {"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1"}
+
+
+def _fake_client(calls, fail_engines=(), headers_seen=None):
     class FakeResp:
         def raise_for_status(self):
             pass
@@ -33,8 +36,10 @@ def _fake_client(calls, fail_engines=()):
         async def __aexit__(self, *a):
             return False
 
-        async def get(self, url, params=None):
+        async def get(self, url, params=None, headers=None):
             calls.append(params.get("engines"))
+            if headers_seen is not None:
+                headers_seen.append(headers)
             if params.get("engines") in fail_engines:
                 raise ConnectionError("searxng upstream down")
             return FakeResp()
@@ -44,17 +49,21 @@ def _fake_client(calls, fail_engines=()):
 
 def test_probe_hits_each_engine_with_spacing(monkeypatch):
     calls = []
+    headers_seen = []
     sleeps = []
 
     async def fake_sleep(s):
         sleeps.append(s)
 
     monkeypatch.setattr(health_mod.asyncio, "sleep", fake_sleep)
-    monkeypatch.setattr(health_mod.httpx, "AsyncClient", _fake_client(calls))
+    monkeypatch.setattr(
+        health_mod.httpx, "AsyncClient", _fake_client(calls, headers_seen=headers_seen)
+    )
 
     r = asyncio.run(search_engine_health())
 
     assert calls == ["bing", "wikipedia"]
+    assert headers_seen == [_SEARXNG_HEADERS, _SEARXNG_HEADERS]
     # Spacing BETWEEN engines only: 1 sleep for 2 engines.
     assert sleeps == [health_mod.ENGINE_PROBE_SPACING_S]
     assert r["probed"] is True

@@ -28,16 +28,21 @@ def test_item_shape_and_display_url(monkeypatch):
                 "publishedDate": None,
             }]}
 
+    seen_headers = []
+
     class FakeClient:
         def __init__(self, *a, **k): pass
         async def __aenter__(self): return self
         async def __aexit__(self, *a): return False
-        async def get(self, url, params=None): return FakeResp()
+        async def get(self, url, params=None, headers=None):
+            seen_headers.append(headers)
+            return FakeResp()
 
     import app.scraper.collectors.searxng_collector as mod
     monkeypatch.setattr(mod.httpx, "AsyncClient", FakeClient)
 
     r = asyncio.run(SearxngCollector().search("q", limit=5))
+    assert seen_headers == [{"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1"}]
     assert len(r) == 1
     item = r[0]
     assert item["title"] == "Example"
@@ -53,7 +58,7 @@ def test_outage_raises_not_quiet(monkeypatch):
         def __init__(self, *a, **k): pass
         async def __aenter__(self): return self
         async def __aexit__(self, *a): return False
-        async def get(self, url, params=None): raise ConnectionError("searxng down")
+        async def get(self, url, params=None, headers=None): raise ConnectionError("searxng down")
 
     import app.scraper.collectors.searxng_collector as mod
     monkeypatch.setattr(mod.httpx, "AsyncClient", BrokenClient)
