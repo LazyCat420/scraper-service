@@ -77,6 +77,7 @@ services:
     container_name: searxng
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - ./searxng/limiter.toml:/etc/searxng/limiter.toml:ro
     restart: unless-stopped
     mem_limit: 512m
 
